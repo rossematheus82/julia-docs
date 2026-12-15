@@ -20,6 +20,7 @@ export default async function NovaLmePage({
   const [
     { data: patients },
     { data: myDoctor },
+    { data: preceptors },
     { data: facilities },
   ] = await Promise.all([
     supabase.from('patients').select('id, full_name, birth_date, cpf, cns, sex, race_ethnicity, ethnicity_detail, weight_kg, height_cm, mother_name, address, social_name, phone, email, is_incapable, responsible_name')
@@ -29,6 +30,12 @@ export default async function NovaLmePage({
       .eq('workspace_id', active.workspaceId)
       .eq('owner_user_id', user.id)
       .maybeSingle(),
+    // Médicos responsáveis (preceptores) do ambulatório — assinam LMEs preenchidas por residentes.
+    supabase.from('doctors').select('id, full_name, crm, crm_uf, specialty, cns, is_preceptor')
+      .eq('workspace_id', active.workspaceId)
+      .eq('is_preceptor', true)
+      .eq('is_active', true)
+      .order('full_name'),
     supabase.from('health_facilities').select('id, name, cnes, cnpj, address, city, state')
       .eq('workspace_id', active.workspaceId).eq('is_active', true).order('name'),
   ])
@@ -38,7 +45,7 @@ export default async function NovaLmePage({
   return (
     <LmeWizard
       patients={patients ?? []}
-      doctors={[myDoctor]}
+      doctors={[{ ...myDoctor, is_preceptor: false }, ...(preceptors ?? [])]}
       facilities={facilities ?? []}
       workspaceId={active.workspaceId}
       userId={user.id}

@@ -19,6 +19,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    data: '2026-12-15',
+    itens: [
+      { tipo: 'novo', texto: 'Médico responsável pela assinatura: agora dá para preencher a LME e emitir o processo em nome do preceptor que aprova a medicação. Ao criar ou renovar, escolha quem assina — a LME e a receita saem com o nome, CRM e CNS dele.' },
+      { tipo: 'novo', texto: 'Nova tela "Médicos responsáveis" (nas configurações, só para administradores do ambulatório) para cadastrar os preceptores que assinam os processos. Eles não precisam ter conta no sistema.' },
+      { tipo: 'melhoria', texto: 'A tela de detalhes do processo mostra quem assina como médico responsável e quem preencheu a LME.' },
+      { tipo: 'correcao', texto: 'A lista de pacientes não para mais em 50. Agora mostra 100 por página, com navegação entre páginas, e o contador exibe o total real de pacientes cadastrados.' },
+    ],
+  },
+  {
     data: '2026-08-06',
     itens: [
       { tipo: 'correcao', texto: 'DPOC: o formulário não sai mais com o grupo de gravidade "A" marcado por padrão. O modelo do SES-MG já vinha com essa opção pré-selecionada e ela aparecia no PDF mesmo sem o médico responder.' },

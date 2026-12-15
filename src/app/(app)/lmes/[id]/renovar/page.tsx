@@ -27,12 +27,18 @@ export default async function RenovarLmePage({ params }: { params: Promise<{ id:
 
   if (!lme) notFound()
 
-  const [{ data: myDoctor }, { data: facilities }, { data: patient }] = await Promise.all([
-    // Apenas o perfil do médico logado — quem renova é sempre o próprio usuário
+  const [{ data: myDoctor }, { data: preceptors }, { data: facilities }, { data: patient }] = await Promise.all([
+    // Perfil do médico logado — padrão de quem assina a renovação
     supabase.from('doctors').select('id, full_name, crm, crm_uf, specialty, cns')
       .eq('workspace_id', active.workspaceId)
       .eq('owner_user_id', user.id)
       .maybeSingle(),
+    // Médicos responsáveis (preceptores) do ambulatório, caso quem assina seja outro
+    supabase.from('doctors').select('id, full_name, crm, crm_uf, specialty, cns, is_preceptor')
+      .eq('workspace_id', active.workspaceId)
+      .eq('is_preceptor', true)
+      .eq('is_active', true)
+      .order('full_name'),
     supabase.from('health_facilities').select('id, name, cnes, cnpj, address, city, state')
       .eq('workspace_id', active.workspaceId).eq('is_active', true).order('name'),
     supabase.from('patients').select('weight_kg, height_cm, birth_date, is_incapable, responsible_name, deleted_at')
@@ -123,6 +129,7 @@ export default async function RenovarLmePage({ params }: { params: Promise<{ id:
     <RenovarClient
       lme={lme}
       doctor={myDoctor}
+      preceptors={preceptors ?? []}
       facilities={facilities}
       workspaceId={active.workspaceId}
       userId={user.id}

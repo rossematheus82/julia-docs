@@ -79,12 +79,15 @@ export function Step6Review({ data, patients, doctors, facilities }: Props) {
         <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
           <div className="flex items-center gap-2 mb-1">
             <Stethoscope className="h-4 w-4 text-gray-400" />
-            <span className="text-xs font-medium text-gray-500 uppercase">Médico</span>
+            <span className="text-xs font-medium text-gray-500 uppercase">Médico responsável</span>
           </div>
           {doctor ? (
             <>
-              <p className="font-medium text-sm text-gray-900">Dr. {doctor.full_name}</p>
+              <p className="font-medium text-sm text-gray-900">Dr(a). {doctor.full_name}</p>
               <p className="text-xs text-gray-500">CRM {doctor.crm}/{doctor.crm_uf}</p>
+              {doctor.is_preceptor && (
+                <p className="text-xs text-amber-700 mt-1">Assina o processo — preenchido por você</p>
+              )}
             </>
           ) : (
             <p className="text-sm text-red-500">Não selecionado</p>

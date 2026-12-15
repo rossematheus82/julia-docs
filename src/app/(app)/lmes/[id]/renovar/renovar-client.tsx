@@ -23,9 +23,14 @@ const DISEASE_LABELS: Record<string, string> = {
 
 type RenovarMode = 'lme_only' | 'lme_plus_specific'
 
+type DoctorOption = { id: string; full_name: string; crm: string; crm_uf: string; specialty?: string | null; cns?: string | null; is_preceptor?: boolean | null }
+
 interface Props {
   lme: Lme
-  doctor: { id: string; full_name: string; crm: string; crm_uf: string; specialty?: string | null; cns?: string | null }
+  /** Perfil do usuário logado (padrão de quem assina). */
+  doctor: DoctorOption
+  /** Médicos responsáveis sem conta que podem assinar no lugar dele. */
+  preceptors: DoctorOption[]
   facilities: { id: string; name: string; cnes?: string | null }[]
   workspaceId: string
   userId: string
@@ -37,13 +42,17 @@ interface Props {
 }
 
 export function RenovarClient({
-  lme, doctor, facilities, workspaceId, userId,
+  lme, doctor, preceptors, facilities, workspaceId, userId,
   patientWeight, patientHeight, patientBirthDate, patientIncapable, patientResponsibleName,
 }: Props) {
   const supabase = createClient()
   const router = useRouter()
   const [mode, setMode] = useState<RenovarMode | null>(null)
   const [facilityId, setFacilityId] = useState(lme.facility_id)
+  // Quem assina a renovação: o próprio usuário (padrão) ou um médico responsável.
+  const [signerId, setSignerId] = useState(doctor.id)
+  const signer = signerId === doctor.id ? doctor : (preceptors.find(p => p.id === signerId) ?? doctor)
+  const assinaOutro = signer.id !== doctor.id
   const [currentCid10, setCurrentCid10] = useState<string>(lme.cid10 ?? '')
   const cids = getCidsByDoenca(lme.disease as Disease)
   const [lmeData, setLmeData] = useState<Record<string, unknown>>(
@@ -78,7 +87,7 @@ export function RenovarClient({
       const { data: newLme, error } = await supabase.from('lmes').insert({
         workspace_id: workspaceId,
         patient_id: lme.patient_id,
-        doctor_id: doctor.id,
+        doctor_id: signer.id,
         facility_id: facilityId,
         created_by_user_id: userId,
         last_edited_by_user_id: null,
@@ -90,7 +99,7 @@ export function RenovarClient({
         specific_form_data: (mode === 'lme_plus_specific' ? specificFormData : (lme.specific_form_data ?? {})) as unknown as Json,
         prescription_data: lme.prescription_data ?? {},
         patient_snapshot: lme.patient_snapshot,
-        doctor_snapshot: doctor,
+        doctor_snapshot: signer,
         facility_snapshot: facility ?? lme.facility_snapshot,
         lme_pdf_url: null,
         specific_form_pdf_url: null,
@@ -100,7 +109,7 @@ export function RenovarClient({
       }).select('id').single()
 
       if (error) throw error
-      toast.success('Renovação criada em seu nome!')
+      toast.success(assinaOutro ? `Renovação criada para assinatura de ${signer.full_name}!` : 'Renovação criada em seu nome!')
       router.push(`/lmes/${newLme.id}`)
     } catch (err: unknown) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -122,7 +131,8 @@ export function RenovarClient({
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Renovar LME</h1>
           <p className="text-gray-500 text-sm">
-            {DISEASE_LABELS[lme.disease]} — nova LME em seu nome (Dr. {doctor.full_name})
+            {DISEASE_LABELS[lme.disease]} — nova LME assinada por Dr(a). {signer.full_name}
+            {assinaOutro ? ' (preenchida por você)' : ' (você)'}
           </p>
         </div>
       </div>
@@ -184,10 +194,32 @@ export function RenovarClient({
         </Card>
 
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Stethoscope className="h-4 w-4" /> Médico (você)</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Stethoscope className="h-4 w-4" /> Médico responsável</CardTitle></CardHeader>
           <CardContent>
-            <p className="font-medium text-sm">Dr. {doctor.full_name}</p>
-            <p className="text-xs text-gray-500">CRM {doctor.crm}/{doctor.crm_uf}</p>
+            {preceptors.length === 0 ? (
+              <>
+                <p className="font-medium text-sm">Dr(a). {doctor.full_name}</p>
+                <p className="text-xs text-gray-500">CRM {doctor.crm}/{doctor.crm_uf}</p>
+              </>
+            ) : (
+              <>
+                <Select value={signerId} onValueChange={setSignerId}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={doctor.id}>{doctor.full_name} (você)</SelectItem>
+                    {preceptors.map(p => (
+                      <SelectItem key={p.id} value={p.id}>{p.full_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-gray-500 mt-1">
+                  CRM {signer.crm}/{signer.crm_uf}
+                  {assinaOutro && ' · assina o processo'}
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
 

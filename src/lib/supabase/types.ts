@@ -48,9 +48,13 @@ export interface Database {
           email: string | null
           signature_image_url: string | null
           is_active: boolean
+          /** Médico responsável sem conta no sistema (preceptor que assina a LME). */
+          is_preceptor: boolean
           created_at: string
         }
-        Insert: Omit<Database['public']['Tables']['doctors']['Row'], 'id' | 'created_at'>
+        // is_preceptor tem default false no banco — opcional no insert do perfil próprio.
+        Insert: Omit<Database['public']['Tables']['doctors']['Row'], 'id' | 'created_at' | 'is_preceptor'>
+          & { is_preceptor?: boolean }
         Update: Partial<Omit<Database['public']['Tables']['doctors']['Insert'], 'workspace_id' | 'created_by_user_id'>>
         Relationships: []
       }

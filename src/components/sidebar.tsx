@@ -27,6 +27,7 @@ const navItems = [
 const settingsItems = [
   { href: '/perfil-medico', icon: Stethoscope, label: 'Meu perfil' },
   { href: '/configuracoes/estabelecimentos', icon: Building2, label: 'Estabelecimentos' },
+  { href: '/configuracoes/medicos-responsaveis', icon: Stethoscope, label: 'Médicos responsáveis' },
   { href: '/configuracoes/workspace', icon: Settings, label: 'Ambulatório' },
   { href: '/novidades', icon: Sparkles, label: 'Novidades' },
   { href: '/privacidade', icon: ShieldCheck, label: 'Privacidade' },
@@ -50,8 +51,10 @@ export function Sidebar({ activeWorkspace, workspaces, userEmail }: SidebarProps
   const canCreateWorkspace = isPlatformAdminEmail(userEmail)
   const canManageFacilities = activeWorkspace.role === 'owner' || activeWorkspace.role === 'admin'
   const [open, setOpen] = useState(false)
+  // Estabelecimentos e médicos responsáveis: só admin/owner do ambulatório.
+  const adminOnlyItems = ['/configuracoes/estabelecimentos', '/configuracoes/medicos-responsaveis']
   const visibleSettingsItems = settingsItems.filter(item =>
-    item.href !== '/configuracoes/estabelecimentos' || canManageFacilities
+    !adminOnlyItems.includes(item.href) || canManageFacilities
   )
 
   // Fecha o drawer ao navegar (no mobile)

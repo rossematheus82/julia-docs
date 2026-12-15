@@ -204,8 +204,11 @@ export async function POST(request: NextRequest) {
         // Médico / estabelecimento
         cnes:                 str(raw.cnes)                 || str(facility.cnes),
         estabelecimento_nome: str(raw.estabelecimento_nome) || str(facility.name),
-        medico_nome:          str(raw.medico_nome)          || str(doctor.full_name),
-        medico_cns:           str(raw.medico_cns)           || str(doctor.cns),
+        // Médico responsável: o CADASTRO manda (como na identificação do paciente). Quem assina
+        // pode ser um preceptor escolhido no wizard — um `medico_nome` antigo em lme_data não pode
+        // sobrepor o médico do processo. lme_data só entra como fallback de LMEs sem snapshot.
+        medico_nome:          str(doctor.full_name)         || str(raw.medico_nome),
+        medico_cns:           str(doctor.cns)               || str(raw.medico_cns),
         // Dados do paciente
         // Identificação: o CADASTRO manda. Esses campos não são editáveis na tela
         // de editar LME e já vieram errados de extrações antigas da IA (o
@@ -337,8 +340,9 @@ export async function POST(request: NextRequest) {
         ...(raw as Partial<LmeCommonData>),
         cnes:                 str(raw.cnes)                 || str(facility.cnes),
         estabelecimento_nome: str(raw.estabelecimento_nome) || str(facility.name),
-        medico_nome:          str(raw.medico_nome)          || str(doctor.full_name),
-        medico_cns:           str(raw.medico_cns)           || str(doctor.cns),
+        // Médico responsável: o CADASTRO manda — ver nota equivalente no bloco 'lme' acima.
+        medico_nome:          str(doctor.full_name)         || str(raw.medico_nome),
+        medico_cns:           str(doctor.cns)               || str(raw.medico_cns),
         // Identificação: o CADASTRO manda. Esses campos não são editáveis na tela
         // de editar LME e já vieram errados de extrações antigas da IA (o
         // prontuário é anonimizado, então o nome voltava como "Fulana das [PACIENTE]").

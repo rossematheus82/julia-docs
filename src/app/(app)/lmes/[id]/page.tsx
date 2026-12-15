@@ -71,13 +71,28 @@ export default async function LmeDetailPage({ params }: { params: Promise<{ id: 
   const isCreator = lme.created_by_user_id === user.id
 
   type PatSnap = { full_name?: string; cpf?: string; cns?: string; birth_date?: string }
-  type DocSnap = { full_name?: string; crm?: string; crm_uf?: string; specialty?: string }
+  type DocSnap = { full_name?: string; crm?: string; crm_uf?: string; specialty?: string; is_preceptor?: boolean }
   type FacSnap = { name?: string; cnes?: string; city?: string; state?: string }
   const patient  = (lme.patient_snapshot  ?? {}) as PatSnap
   const doctor   = (lme.doctor_snapshot   ?? {}) as DocSnap
   const facility = (lme.facility_snapshot ?? {}) as FacSnap
 
-  const HAP_SITUACOES_KEYS = ['doenca_hepatica_grave', 'suspeita_venoclusiva', 'hap_idiopatica_75anos', 'hap_estavel_monoterapia', 'vasorreatividade_positiva']
+  // Quando quem assina é um preceptor (médico responsável sem conta), mostramos também
+  // quem preencheu o processo — o perfil de médico do usuário que criou a LME.
+  let preenchidoPor: string | null = null
+  if (doctor?.is_preceptor) {
+    const { data: filler } = await supabase
+      .from('doctors')
+      .select('full_name, crm, crm_uf')
+      .eq('workspace_id', memberData.workspace_id)
+      .eq('owner_user_id', lme.created_by_user_id)
+      .maybeSingle()
+    if (filler) {
+      preenchidoPor = `${filler.full_name}${filler.crm ? ` — CRM ${filler.crm}/${filler.crm_uf}` : ''}`
+    }
+  }
+
+  const HAP_SITUACOES_KEYS =['doenca_hepatica_grave', 'suspeita_venoclusiva', 'hap_idiopatica_75anos', 'hap_estavel_monoterapia', 'vasorreatividade_positiva']
   const sfData = (lme.specific_form_data ?? {}) as Record<string, unknown>
   const situacoesData = (sfData.situacoes ?? {}) as Record<string, unknown>
   const situacoesOk = lme.disease !== 'hap'
@@ -197,6 +212,12 @@ export default async function LmeDetailPage({ params }: { params: Promise<{ id: 
                 <div className="flex justify-between">
                   <span className="text-gray-500">Especialidade</span>
                   <span className="font-medium">{doctor.specialty}</span>
+                </div>
+              )}
+              {doctor?.is_preceptor && (
+                <div className="pt-2 mt-1 border-t border-gray-100 text-xs text-gray-500">
+                  Assina o processo como médico responsável.
+                  {preenchidoPor && <> Preenchido por <strong className="text-gray-700">{preenchidoPor}</strong>.</>}
                 </div>
               )}
             </CardContent>

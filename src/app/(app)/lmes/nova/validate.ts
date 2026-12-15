@@ -39,7 +39,7 @@ export function validateLme(data: WizardData): ValidationIssue[] {
   if (!data.request_type)  issues.push({ campo: 'Tipo',           mensagem: 'Escolha o tipo (Processo Completo / LME + Receita)', step: 1 })
   if (!data.cid10)         issues.push({ campo: 'CID-10',         mensagem: 'Selecione o CID-10',                       step: 1 })
   if (!data.patient_id)    issues.push({ campo: 'Paciente',       mensagem: 'Escolha o paciente',                       step: 2 })
-  if (!data.doctor_id)     issues.push({ campo: 'Médico',         mensagem: 'Perfil de médico não encontrado (vá em Meu perfil)', step: 3 })
+  if (!data.doctor_id)     issues.push({ campo: 'Médico',         mensagem: 'Selecione o médico responsável que assina a LME', step: 3 })
   if (!data.facility_id)   issues.push({ campo: 'Estabelecimento',mensagem: 'Selecione o estabelecimento de atendimento', step: 3 })
 
   // Step 5: dados clínicos

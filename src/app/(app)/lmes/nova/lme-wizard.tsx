@@ -16,7 +16,7 @@ import { Step6Review } from './steps/step6-review'
 import type { Disease, RequestType, Json } from '@/lib/supabase/types'
 
 export interface PatientItem { id: string; full_name: string; birth_date?: string | null; cpf?: string | null; cns?: string | null; is_incapable?: boolean | null; responsible_name?: string | null; weight_kg?: number | null; height_cm?: number | null }
-export interface DoctorItem { id: string; full_name: string; crm: string; crm_uf: string; specialty?: string | null }
+export interface DoctorItem { id: string; full_name: string; crm: string; crm_uf: string; specialty?: string | null; cns?: string | null; is_preceptor?: boolean | null }
 export interface FacilityItem { id: string; name: string; cnes?: string | null; city?: string | null; state?: string | null }
 
 export interface WizardData {
@@ -64,8 +64,9 @@ export function LmeWizard({ patients, doctors, facilities, workspaceId, userId, 
     disease: null,
     request_type: null,
     patient_id: initialPatientId,
-    // Médico do usuário logado é fixo (auto-selecionado) — não dá pra escolher outro
-    doctor_id: doctors[0]?.id ?? null,
+    // Começa no perfil do próprio usuário; no step 4 ele pode trocar para um
+    // médico responsável (preceptor) cadastrado no ambulatório.
+    doctor_id: doctors.find(d => !d.is_preceptor)?.id ?? doctors[0]?.id ?? null,
     facility_id: null,
     cid10: '',
     lme_data: {},

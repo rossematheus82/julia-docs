@@ -20,6 +20,7 @@ Sistema web para geração e gestão de **LMEs** (Laudos de Solicitação, Avali
   - `0007_platform_admin_workspace_creation.sql` — restringe criação de ambulatórios a administradores da plataforma e cria RPC `create_workspace_as_admin`.
   - `0008_platform_users_admin_dashboard.sql` — adiciona `platform_users`, papéis/status globais (`basic`, `platform_admin`, `active`, `banned`) e suporte ao painel administrativo.
   - `0017_facility_cnpj.sql` — adiciona `health_facilities.cnpj` (usado no cabeçalho da receita, junto com endereço e CNES). **Precisa ser aplicada antes de salvar estabelecimentos.**
+  - `0018_preceptor_doctors.sql` — adiciona `doctors.is_preceptor` (médico responsável sem conta) e separa a RLS de `doctors` em select/insert/update/delete. **Precisa ser aplicada antes de usar a tela de médicos responsáveis.**
 - **Ajustes recentes (2026-05-28 a 30):**
   - DPOC: "em uso de medicamento" virou SIM/NÃO explícito (radio, tri-estado — não força NÃO quando não respondido); caixas "Especificar" de poluentes ambientais/ocupacionais agora aparecem inline sob o item marcado.
   - Cadastro de paciente: campos obrigatórios reforçados (ver seção própria); **CNS voltou a ser opcional** (basta CPF) após ajuste 2026-05-29.
@@ -39,7 +40,12 @@ Sistema web para geração e gestão de **LMEs** (Laudos de Solicitação, Avali
 ## Modelo de usuários e workspaces
 
 - **Workspace = ambulatório.** Um usuário pode pertencer a vários (tabela `workspace_members`), com workspace ativo persistido em cookie `active_workspace_id` (helper `getActiveWorkspace()`).
-- **Médico = 1 por usuário por workspace**, identificado por `doctors.owner_user_id` (índice único `doctors_owner_per_workspace_unique`). LME só pode ser emitida com o perfil de médico do usuário logado.
+- **Médico = 1 por usuário por workspace**, identificado por `doctors.owner_user_id` (índice único `doctors_owner_per_workspace_unique`).
+- **Médico responsável (preceptor):** registro em `doctors` com `is_preceptor=true` e `owner_user_id` nulo — **não tem conta no sistema**. Serve para o caso em que residentes preenchem a LME mas quem assina e responde pela indicação é o preceptor. Cadastro em `/configuracoes/medicos-responsaveis` (só admin/owner do ambulatório).
+  - `lmes.doctor_id` / `doctor_snapshot` = **médico responsável que assina** (próprio usuário OU preceptor). Quem preencheu continua em `lmes.created_by_user_id` — não há coluna nova.
+  - Seletor no step 4 do wizard e na tela de renovação; só aparece se houver preceptor cadastrado (sem isso, o comportamento é o antigo: o próprio perfil, fixo).
+  - Em `/api/pdf/generate`, `medico_nome` e `medico_cns` passaram a ter o **cadastro/snapshot do médico com precedência** sobre `lme_data` (antes era o contrário), para um valor antigo em `lme_data` não sobrepor o preceptor.
+  - Permissões da LME continuam por `created_by_user_id` (o residente edita/exclui; o preceptor não acessa o sistema).
 - **Pacientes / estabelecimentos** são compartilhados dentro do workspace (não por médico).
 - **Trocador de workspace** na sidebar; hub em `/configuracoes/workspace` (renomear, sair, listar membros, código de convite).
 - **Convite obrigatório no cadastro:** novos usuários devem informar um código de convite válido no cadastro. A API `/api/auth/signup-with-invite` cria a conta e vincula o usuário ao ambulatório convidante.
