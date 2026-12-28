@@ -101,7 +101,7 @@ export function LmeWizard({ patients, doctors, facilities, workspaceId, userId, 
 
   async function submit() {
     // Coleta TODOS os erros de uma vez (não para no primeiro)
-    const issues = validateLme(data)
+    const issues = validateLme(data, doctors)
     if (issues.length > 0) {
       // Toast com lista do que falta + navega pro primeiro passo com erro
       const lista = issues.slice(0, 6).map(i => `• ${i.mensagem}`).join('\n')

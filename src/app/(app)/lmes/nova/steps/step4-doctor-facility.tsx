@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Stethoscope, Building2 } from 'lucide-react'
 import Link from 'next/link'
+import { exigePreceptor } from '@/lib/preceptor'
 
 interface Props {
   data: WizardData
@@ -23,6 +24,11 @@ export function Step4DoctorFacility({ data, update, doctors, facilities, canMana
   const assinaOutro = Boolean(assinante?.is_preceptor)
   const unicoEstab = facilities.length === 1 ? facilities[0] : null
 
+  // Só as doenças que dependem de aval do preceptor abrem o seletor de quem assina.
+  // Nas demais o próprio médico assina (comportamento padrão).
+  const precisaPreceptor = exigePreceptor(data.disease)
+  const mostrarSeletor = precisaPreceptor && preceptores.length > 0
+
   // Com um único estabelecimento, seleciona automaticamente (sem precisar escolher).
   useEffect(() => {
     if (unicoEstab && data.facility_id !== unicoEstab.id) {
@@ -30,6 +36,19 @@ export function Step4DoctorFacility({ data, update, doctors, facilities, canMana
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unicoEstab?.id])
+
+  // Mantém quem assina coerente com a doença escolhida: nas doenças sem exigência de
+  // preceptor volta pro próprio perfil (caso o usuário tenha trocado a doença depois de
+  // escolher um preceptor); nas que exigem, zera para forçar uma escolha explícita —
+  // assim ninguém emite no nome do preceptor errado por um padrão silencioso.
+  useEffect(() => {
+    if (!mostrarSeletor) {
+      if (meuMedico && data.doctor_id !== meuMedico.id) update({ doctor_id: meuMedico.id })
+    } else if (assinante && !assinante.is_preceptor) {
+      update({ doctor_id: null })
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mostrarSeletor, data.disease])
 
   return (
     <div className="space-y-6">
@@ -45,8 +64,8 @@ export function Step4DoctorFacility({ data, update, doctors, facilities, canMana
             Médico responsável (assina a LME) *
           </Label>
 
-          {preceptores.length === 0 ? (
-            // Sem preceptores cadastrados: comportamento antigo (só o próprio perfil).
+          {!mostrarSeletor ? (
+            // Doença sem exigência de preceptor (ou nenhum cadastrado): o próprio médico assina.
             <div className="p-3 rounded-lg border border-gray-200 bg-gray-50">
               {meuMedico ? (
                 <div className="text-sm text-gray-800">
@@ -62,19 +81,27 @@ export function Step4DoctorFacility({ data, update, doctors, facilities, canMana
                   <Link href="/perfil-medico/novo" className="text-blue-600 hover:underline">Completar perfil</Link>
                 </div>
               )}
+              {precisaPreceptor && preceptores.length === 0 && (
+                <p className="text-xs text-amber-700 mt-2 pt-2 border-t border-gray-200">
+                  Esta doença depende da aprovação de um médico responsável, e nenhum está cadastrado.
+                  {canManageFacilities ? (
+                    <>
+                      {' '}
+                      <Link href="/configuracoes/medicos-responsaveis" target="_blank" className="underline">
+                        Cadastrar médico responsável
+                      </Link>
+                    </>
+                  ) : ' Peça para um administrador do ambulatório cadastrar.'}
+                </p>
+              )}
             </div>
           ) : (
             <>
               <Select value={data.doctor_id ?? undefined} onValueChange={v => update({ doctor_id: v })}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Selecione o médico responsável" />
+                  <SelectValue placeholder="Selecione quem aprova e assina" />
                 </SelectTrigger>
                 <SelectContent>
-                  {meuMedico && (
-                    <SelectItem value={meuMedico.id}>
-                      {meuMedico.full_name} (você) — CRM {meuMedico.crm}/{meuMedico.crm_uf}
-                    </SelectItem>
-                  )}
                   {preceptores.map(p => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.full_name} — CRM {p.crm}/{p.crm_uf}
@@ -83,12 +110,17 @@ export function Step4DoctorFacility({ data, update, doctors, facilities, canMana
                   ))}
                 </SelectContent>
               </Select>
-              {assinaOutro && (
-                <div className="mt-2 p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-900">
-                  A LME e a receita sairão com o nome, CRM e CNS de <strong>{assinante?.full_name}</strong>,
-                  para assinatura dele(a). Seu nome fica registrado como quem preencheu o processo.
-                </div>
-              )}
+              <div className="mt-2 p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-900">
+                {assinaOutro ? (
+                  <>
+                    A medicação desta doença depende da aprovação do preceptor. A LME e a receita sairão
+                    com o nome, CRM e CNS de <strong>{assinante?.full_name}</strong>, para assinatura dele(a).
+                    Seu nome fica registrado como quem preencheu o processo.
+                  </>
+                ) : (
+                  <>Escolha o médico responsável que aprova a medicação — ele(a) é quem assina este processo.</>
+                )}
+              </div>
             </>
           )}
         </div>

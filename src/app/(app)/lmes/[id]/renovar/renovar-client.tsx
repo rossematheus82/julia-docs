@@ -16,6 +16,7 @@ import { getCidsByDoenca } from '@/lib/cid10'
 import { cn } from '@/lib/utils'
 import { adicionarDiasIsoBrasilia, formatarData } from '@/lib/utils/date'
 import { documentoPacienteMascarado } from '@/lib/utils/privacy'
+import { exigePreceptor } from '@/lib/preceptor'
 
 const DISEASE_LABELS: Record<string, string> = {
   asma: 'Asma', dpoc: 'DPOC', 'dpi-fp': 'DPI-FP', hap: 'HAP',
@@ -49,9 +50,12 @@ export function RenovarClient({
   const router = useRouter()
   const [mode, setMode] = useState<RenovarMode | null>(null)
   const [facilityId, setFacilityId] = useState(lme.facility_id)
-  // Quem assina a renovação: o próprio usuário (padrão) ou um médico responsável.
-  const [signerId, setSignerId] = useState(doctor.id)
-  const signer = signerId === doctor.id ? doctor : (preceptors.find(p => p.id === signerId) ?? doctor)
+  // Quem assina a renovação. Só as doenças que dependem de aval do preceptor abrem a
+  // escolha; nas demais o próprio usuário assina, como sempre.
+  const precisaPreceptor = exigePreceptor(lme.disease)
+  const mostrarSeletor = precisaPreceptor && preceptors.length > 0
+  const [signerId, setSignerId] = useState(mostrarSeletor ? '' : doctor.id)
+  const signer = preceptors.find(p => p.id === signerId) ?? doctor
   const assinaOutro = signer.id !== doctor.id
   const [currentCid10, setCurrentCid10] = useState<string>(lme.cid10 ?? '')
   const cids = getCidsByDoenca(lme.disease as Disease)
@@ -78,6 +82,15 @@ export function RenovarClient({
     }
     if (!facilityId) {
       toast.error('Selecione o estabelecimento.')
+      return
+    }
+    // Doença que depende de aval do preceptor: a renovação tem que sair no nome dele.
+    if (precisaPreceptor && !assinaOutro) {
+      toast.error(
+        preceptors.length === 0
+          ? 'Esta doença exige um médico responsável (preceptor), e nenhum está cadastrado no ambulatório.'
+          : 'Selecione o médico responsável que aprova a medicação.',
+      )
       return
     }
     setLoading(true)
@@ -131,8 +144,10 @@ export function RenovarClient({
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Renovar LME</h1>
           <p className="text-gray-500 text-sm">
-            {DISEASE_LABELS[lme.disease]} — nova LME assinada por Dr(a). {signer.full_name}
-            {assinaOutro ? ' (preenchida por você)' : ' (você)'}
+            {DISEASE_LABELS[lme.disease]} —{' '}
+            {precisaPreceptor && !assinaOutro
+              ? 'escolha o médico responsável que assina'
+              : <>nova LME assinada por Dr(a). {signer.full_name}{assinaOutro ? ' (preenchida por você)' : ' (você)'}</>}
           </p>
         </div>
       </div>
@@ -196,27 +211,27 @@ export function RenovarClient({
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Stethoscope className="h-4 w-4" /> Médico responsável</CardTitle></CardHeader>
           <CardContent>
-            {preceptors.length === 0 ? (
+            {!mostrarSeletor ? (
               <>
                 <p className="font-medium text-sm">Dr(a). {doctor.full_name}</p>
                 <p className="text-xs text-gray-500">CRM {doctor.crm}/{doctor.crm_uf}</p>
               </>
             ) : (
               <>
-                <Select value={signerId} onValueChange={setSignerId}>
+                <Select value={signerId || undefined} onValueChange={setSignerId}>
                   <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
+                    <SelectValue placeholder="Quem aprova e assina" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={doctor.id}>{doctor.full_name} (você)</SelectItem>
                     {preceptors.map(p => (
                       <SelectItem key={p.id} value={p.id}>{p.full_name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-gray-500 mt-1">
-                  CRM {signer.crm}/{signer.crm_uf}
-                  {assinaOutro && ' · assina o processo'}
+                  {signerId
+                    ? `CRM ${signer.crm}/${signer.crm_uf} · assina o processo`
+                    : 'A medicação depende da aprovação do preceptor.'}
                 </p>
               </>
             )}

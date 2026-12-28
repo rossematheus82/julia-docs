@@ -123,7 +123,7 @@ export function Step6Review({ data, patients, doctors, facilities }: Props) {
         )}
 
         {(() => {
-          const issues = validateLme(data)
+          const issues = validateLme(data, doctors)
           if (issues.length === 0) {
             return (
               <div className="flex items-center gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm">

@@ -1,4 +1,5 @@
-import type { WizardData } from './lme-wizard'
+import type { WizardData, DoctorItem } from './lme-wizard'
+import { exigePreceptor } from '@/lib/preceptor'
 
 export interface ValidationIssue {
   /** Caminho amigável do campo que está faltando */
@@ -31,8 +32,21 @@ const CAMPOS_ESPECIFICOS_OBRIGATORIOS: Partial<Record<string, Array<{ campo: str
  * Roda todas as validações e retorna TODAS as falhas (não para na primeira).
  * Assim a pessoa vê de uma vez tudo o que falta preencher.
  */
-export function validateLme(data: WizardData): ValidationIssue[] {
+export function validateLme(data: WizardData, doctors: DoctorItem[] = []): ValidationIssue[] {
   const issues: ValidationIssue[] = []
+
+  // Doenças cuja medicação depende de aval do preceptor só podem ser emitidas no nome
+  // dele — é ele quem aprova a liberação pelo hospital.
+  if (exigePreceptor(data.disease)) {
+    const assinante = doctors.find(d => d.id === data.doctor_id)
+    if (data.doctor_id && !assinante?.is_preceptor) {
+      issues.push({
+        campo: 'Médico responsável',
+        mensagem: 'Esta doença exige que um médico responsável (preceptor) assine o processo',
+        step: 3,
+      })
+    }
+  }
 
   // Steps 1-4: doença, tipo, paciente, médico/local
   if (!data.disease)       issues.push({ campo: 'Doença',         mensagem: 'Selecione a doença',                       step: 0 })
