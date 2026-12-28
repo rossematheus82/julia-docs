@@ -129,6 +129,8 @@ interface SectionProps {
   getSpecRaw: (k: string) => unknown
   /** `specific_form_data` inteiro — usado para detectar dados do formulário antigo. */
   specData: Record<string, unknown>
+  /** CID-10 atual da LME — em DPI-FP ele determina a classificação (FPI / não-FPI). */
+  cid10?: string | null
   sc: string   // sectionClass
   sh: string   // sectionHeader
   requestType?: RequestType | null
@@ -137,7 +139,7 @@ interface SectionProps {
 // ─── DPI-FP ──────────────────────────────────────────────────────────────────
 
 function DpiFpSection({
-  aiFields, changedFields, getSpec, setSpec, getNestedBool, setNestedBool, specData, sc, sh,
+  aiFields, changedFields, getSpec, setSpec, getNestedBool, setNestedBool, specData, cid10, sc, sh,
 }: SectionProps) {
   const classificacao = getSpec('classificacao')
   const isFpi = classificacao === 'fpi'
@@ -182,17 +184,39 @@ function DpiFpSection({
         </div>
       )}
 
-      {/* Classificação — não vai pro PDF; define qual bloco do formulário se aplica */}
+      {/* Classificação — não vai pro PDF; define qual bloco do formulário se aplica.
+          Fica TRAVADA quando há CID: o próprio formulário do SES separa as seções por
+          CID (2.2 "se FPI J84.1" / 2.3 "se não FPI"), então deixar editável à parte só
+          permitiria gerar um PDF incoerente com o CID da LME. */}
       <div>
         <FL label="Classificação *" fieldKey="spec.classificacao" aiFields={aiFields} changedFields={changedFields} value={classificacao} required />
-        <Select value={classificacao || undefined} onValueChange={v => setSpec('classificacao', v)}>
-          <SelectTrigger><SelectValue placeholder="Selecione a classificação" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="fpi">FPI — Fibrose Pulmonar Idiopática (J84.1)</SelectItem>
-            <SelectItem value="nao_fpi">Fibrosante não-FPI (J84.8, J84.9, J67, J99.0/1/8)</SelectItem>
-          </SelectContent>
-        </Select>
-        <p className="text-xs text-gray-400 mt-1">Define qual parte do formulário do SES-MG se aplica: exclusão de causas (FPI) ou critérios de progressão (não-FPI).</p>
+        {cid10 ? (
+          <div className="p-3 rounded-lg border border-gray-200 bg-gray-50">
+            <p className="text-sm text-gray-800">
+              {isFpi
+                ? 'FPI — Fibrose Pulmonar Idiopática'
+                : 'Fibrosante não-FPI'}
+              <span className="text-gray-500"> · definida pelo CID-10 {cid10.trim().toUpperCase()}</span>
+            </p>
+            <p className="text-xs text-gray-400 mt-1">
+              {isFpi
+                ? 'Com J84.1 o formulário pede a seção 2.2 (exclusão de outras causas).'
+                : 'Com CID diferente de J84.1 o formulário pede a seção 2.3 (critérios de progressão).'}
+              {' '}Para mudar, altere o CID-10 acima.
+            </p>
+          </div>
+        ) : (
+          <>
+            <Select value={classificacao || undefined} onValueChange={v => setSpec('classificacao', v)}>
+              <SelectTrigger><SelectValue placeholder="Selecione o CID-10 acima" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="fpi">FPI — Fibrose Pulmonar Idiopática (J84.1)</SelectItem>
+                <SelectItem value="nao_fpi">Fibrosante não-FPI (J84.8, J84.9, J67, J99.0/1/8)</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-gray-400 mt-1">Normalmente vem do CID-10 — selecione o CID para preencher automaticamente.</p>
+          </>
+        )}
       </div>
 
       {/* 2.1 Características clínicas */}
@@ -1071,14 +1095,16 @@ export function LmeFormEditor({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cid10])
 
-  // DPI-FP: deriva a classificação a partir do CID (J84.1 = FPI; demais = não-FPI).
-  // Só sobrescreve se o campo ainda estiver vazio (não atropela escolha manual do médico).
+  // DPI-FP: a classificação é CONSEQUÊNCIA do CID (J84.1 = FPI; demais = não-FPI), não uma
+  // escolha à parte. O próprio formulário do SES separa as seções por CID: a 2.2 diz
+  // "se diagnóstico de FPI (J84.1)" e a 2.3 "se Doença Pulmonar Fibrosante não FPI".
+  // Por isso sincronizamos sempre que o CID muda — e o seletor fica travado no editor.
+  // Para corrigir a classificação, corrige-se o CID.
   useEffect(() => {
     if (disease !== 'dpi-fp' || !cid10) return
     const code = cid10.trim().toUpperCase()
     const cls = code === 'J84.1' ? 'fpi' : 'nao_fpi'
-    const atual = typeof specificData.classificacao === 'string' ? specificData.classificacao.trim() : ''
-    if (atual === '') {
+    if (specificData.classificacao !== cls) {
       onSpecificDataChange({ ...specificData, classificacao: cls })
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1189,7 +1215,7 @@ export function LmeFormEditor({
   const sh = 'text-sm font-semibold text-gray-800 border-b border-gray-100 pb-2'
 
   const sectionProps: SectionProps = {
-    aiFields, changedFields, getSpec, getBoolSpec, setSpec, setSpecMany, getSpecRaw, getNestedBool, setNestedBool, getNestedText, setNestedText, specData: specificData,
+    aiFields, changedFields, getSpec, getBoolSpec, setSpec, setSpecMany, getSpecRaw, getNestedBool, setNestedBool, getNestedText, setNestedText, specData: specificData, cid10,
     sc, sh, requestType,
   }
 
