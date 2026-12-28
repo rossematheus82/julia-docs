@@ -36,7 +36,10 @@ const LME_TEMPLATE = path.join(TEMPLATE_DIR, 'lme', 'lme-eletronico_Jun2023-v.2.
 export const TEMPLATES: Record<string, string> = {
   asma:   path.join(TEMPLATE_DIR, 'asma',   'ASMA (1) - form especifico.pdf'),
   dpoc:   path.join(TEMPLATE_DIR, 'dpoc',   'DOENCA-PULMONAR-OBSTRUTIVA-CRONICA-DPOC-editavel form esp.pdf'),
-  'dpi-fp': path.join(TEMPLATE_DIR, 'dpi-fp', 'DOENCA-PULMONAR-INTERSTICIAL-FIBROSANTE-PROGRESSIVA-DPI-FP-1 form.pdf'),
+  // Versão do formulário atualizada pelo SES-MG em 14/09/2026. A anterior continua no
+  // diretório só como histórico — o CEAF não aceita mais o modelo antigo, então LMEs
+  // antigas também são regeradas neste template (ver normalizarDpiFpLegado).
+  'dpi-fp': path.join(TEMPLATE_DIR, 'dpi-fp', 'DPI-FP-form-especifico-2026-09-14.pdf'),
   hap:    path.join(TEMPLATE_DIR, 'hap',    'HIPERTENSAO-ARTERIAL-PULMONAR-HAP-bc3-3 - form eps.pdf'),
 }
 

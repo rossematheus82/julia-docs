@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { TextareaCounted } from '@/components/lme/textarea-counted'
 import { SPEC_TEXT_LIMITS, LME_TEXT_LIMITS } from '@/lib/pdf/text-limits'
+import { diagnosticarDpiFpLegado } from '@/lib/schemas/dpi-fp'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -126,6 +127,8 @@ interface SectionProps {
   getNestedText: (parent: string, child: string) => string
   setNestedText: (parent: string, child: string, v: string) => void
   getSpecRaw: (k: string) => unknown
+  /** `specific_form_data` inteiro — usado para detectar dados do formulário antigo. */
+  specData: Record<string, unknown>
   sc: string   // sectionClass
   sh: string   // sectionHeader
   requestType?: RequestType | null
@@ -134,30 +137,67 @@ interface SectionProps {
 // ─── DPI-FP ──────────────────────────────────────────────────────────────────
 
 function DpiFpSection({
-  aiFields, changedFields, getSpec, getBoolSpec, setSpec, getNestedBool, setNestedBool, sc, sh,
+  aiFields, changedFields, getSpec, setSpec, getNestedBool, setNestedBool, specData, sc, sh,
 }: SectionProps) {
   const classificacao = getSpec('classificacao')
+  const isFpi = classificacao === 'fpi'
   const isNaoFpi = classificacao === 'nao_fpi'
+
+  // LMEs emitidas antes de 14/09/2026 têm os campos do formulário anterior. O que tem
+  // equivalente já aparece preenchido; o aviso abaixo diz o que mudou e o que falta,
+  // para a conversão não passar despercebida.
+  const migracao = diagnosticarDpiFpLegado(specData)
 
   return (
     <div className={sc}>
       <p className={sh}>Formulário específico — DPI-FP</p>
 
-      {/* Classificação */}
+      {migracao.legado && (
+        <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-900 space-y-2">
+          <p className="font-medium">
+            O SES-MG atualizou este formulário em 14/09/2026, depois que esta LME foi emitida.
+          </p>
+          {migracao.migrados.length > 0 && (
+            <p>
+              <strong>Já aproveitado do preenchimento anterior:</strong> {migracao.migrados.join('; ')}.
+            </p>
+          )}
+          {migracao.pendentes.length > 0 && (
+            <div>
+              <strong>Precisa responder (tópicos que não existiam antes):</strong>
+              <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                {migracao.pendentes.map(p => <li key={p}>{p}</li>)}
+              </ul>
+            </div>
+          )}
+          {migracao.tratamentosRemovidos && (
+            <div>
+              <strong>O campo &ldquo;Tratamentos prévios e atuais&rdquo; saiu do formulário.</strong>{' '}
+              O que estava preenchido está abaixo — se ainda for relevante, inclua nas características clínicas.
+              <p className="mt-1 p-2 bg-white/70 rounded border border-amber-200 whitespace-pre-wrap">
+                {migracao.tratamentosRemovidos}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Classificação — não vai pro PDF; define qual bloco do formulário se aplica */}
       <div>
         <FL label="Classificação *" fieldKey="spec.classificacao" aiFields={aiFields} changedFields={changedFields} value={classificacao} required />
         <Select value={classificacao || undefined} onValueChange={v => setSpec('classificacao', v)}>
           <SelectTrigger><SelectValue placeholder="Selecione a classificação" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="fpi">FPI — Fibrose Pulmonar Idiopática (J84.1)</SelectItem>
-            <SelectItem value="nao_fpi">Fibrosante não-FPI</SelectItem>
+            <SelectItem value="nao_fpi">Fibrosante não-FPI (J84.8, J84.9, J67, J99.0/1/8)</SelectItem>
           </SelectContent>
         </Select>
+        <p className="text-xs text-gray-400 mt-1">Define qual parte do formulário do SES-MG se aplica: exclusão de causas (FPI) ou critérios de progressão (não-FPI).</p>
       </div>
 
-      {/* Características clínicas */}
+      {/* 2.1 Características clínicas */}
       <div>
-        <FL label="Características clínicas / História clínica" fieldKey="spec.caracteristicas_clinicas" aiFields={aiFields} changedFields={changedFields} value={getSpec('caracteristicas_clinicas')} />
+        <FL label="2.1 Características clínicas e evolução da doença" fieldKey="spec.caracteristicas_clinicas" aiFields={aiFields} changedFields={changedFields} value={getSpec('caracteristicas_clinicas')} />
         <TextareaCounted
           className="min-h-24"
           maxLength={SPEC_TEXT_LIMITS['dpi-fp'].caracteristicas_clinicas}
@@ -167,78 +207,93 @@ function DpiFpSection({
         />
       </div>
 
-      {/* MRC */}
-      <div>
-        <FL label="Grau de dispneia (Escala MRC) *" fieldKey="spec.mrc" aiFields={aiFields} changedFields={changedFields} value={getSpec('mrc')} required />
-        <Select value={getSpec('mrc') || undefined} onValueChange={v => setSpec('mrc', v)}>
-          <SelectTrigger><SelectValue placeholder="Selecione o grau" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="0">0 — Dispneia só com exercício intenso</SelectItem>
-            <SelectItem value="1">1 — Dispneia ao subir ladeiras ou andar rápido</SelectItem>
-            <SelectItem value="2">2 — Caminha mais devagar ou para para respirar</SelectItem>
-            <SelectItem value="3">3 — Para para respirar após ~100m</SelectItem>
-            <SelectItem value="4">4 — Dispneia ao se vestir; não sai de casa</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Exacerbações */}
-      <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+      {/* 2.2 Só FPI: exclusão de outras causas */}
+      {isFpi && (
         <div>
-          <p className="text-sm font-medium text-gray-800">Exacerbações no último ano?</p>
-        </div>
-        <Switch
-          checked={getBoolSpec('exacerbacoes_ultimo_ano')}
-          onCheckedChange={v => setSpec('exacerbacoes_ultimo_ano', v)}
-        />
-      </div>
-      {getBoolSpec('exacerbacoes_ultimo_ano') && (
-        <div>
-          <FL label="Quantidade de exacerbações" fieldKey="spec.exacerbacoes_qtd" aiFields={aiFields} changedFields={changedFields} value={getSpec('exacerbacoes_qtd')} />
-          <Input placeholder="Ex: 2" value={getSpec('exacerbacoes_qtd')} onChange={e => setSpec('exacerbacoes_qtd', e.target.value)} />
+          <p className="text-sm font-medium text-gray-700 mb-2">2.2 Exclusão de outras causas (FPI — J84.1)</p>
+          <div className="space-y-2 pl-2">
+            <CBRow label="Doenças do tecido conjuntivo" checked={getNestedBool('exclusao_causas', 'tecido_conjuntivo')} onChange={v => setNestedBool('exclusao_causas', 'tecido_conjuntivo', v)} />
+            <CBRow label="Pneumonite por hipersensibilidade crônica" checked={getNestedBool('exclusao_causas', 'pneumonite_hipersensibilidade')} onChange={v => setNestedBool('exclusao_causas', 'pneumonite_hipersensibilidade', v)} />
+            <CBRow label="Pneumoconioses / exposições ambientais ou ocupacionais" checked={getNestedBool('exclusao_causas', 'pneumoconioses')} onChange={v => setNestedBool('exclusao_causas', 'pneumoconioses', v)} />
+            <CBRow label="Doenças pulmonares induzidas por drogas" checked={getNestedBool('exclusao_causas', 'induzida_drogas')} onChange={v => setNestedBool('exclusao_causas', 'induzida_drogas', v)} />
+            <CBRow label="Sarcoidose" checked={getNestedBool('exclusao_causas', 'sarcoidose')} onChange={v => setNestedBool('exclusao_causas', 'sarcoidose', v)} />
+            <CBRow label="Outras causas identificáveis de DPI" checked={getNestedBool('exclusao_causas', 'outras')} onChange={v => setNestedBool('exclusao_causas', 'outras', v)} />
+            {getNestedBool('exclusao_causas', 'outras') && (
+              <div className="pl-6">
+                <Input
+                  placeholder="Especificar outras causas"
+                  value={getSpec('exclusao_outras_descricao')}
+                  onChange={e => setSpec('exclusao_outras_descricao', e.target.value)}
+                />
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Para DPI não-FPI: declínio funcional e progressão TCAR */}
+      {/* 2.3 Só não-FPI: piora dos sintomas, piora funcional e progressão na TCAR */}
       {isNaoFpi && (
         <>
           <div>
-            <p className="text-sm font-medium text-gray-700 mb-2">Declínio funcional em 12 meses</p>
+            <p className="text-sm font-medium text-gray-700 mb-2">2.3 Piora dos sintomas</p>
             <div className="space-y-2 pl-2">
-              <CBRow label="Declínio de CVF ≥ 5%" checked={getNestedBool('piora_funcional', 'declinio_cvf_5')} onChange={v => setNestedBool('piora_funcional', 'declinio_cvf_5', v)} />
-              <CBRow label="Declínio de DLCO ≥ 10%" checked={getNestedBool('piora_funcional', 'declinio_dlco_10')} onChange={v => setNestedBool('piora_funcional', 'declinio_dlco_10', v)} />
+              <CBRow label="Piora da dispneia" checked={getNestedBool('piora_sintomas', 'dispneia')} onChange={v => setNestedBool('piora_sintomas', 'dispneia', v)} />
+              {getNestedBool('piora_sintomas', 'dispneia') && (
+                <div className="pl-6">
+                  <FL label="Classe funcional (mMRC)" fieldKey="spec.mmrc_classe" aiFields={aiFields} changedFields={changedFields} value={getSpec('mmrc_classe')} />
+                  <Input placeholder="Ex: 2" value={getSpec('mmrc_classe')} onChange={e => setSpec('mmrc_classe', e.target.value)} />
+                </div>
+              )}
+              <CBRow label="Exacerbação respiratória" checked={getNestedBool('piora_sintomas', 'exacerbacao')} onChange={v => setNestedBool('piora_sintomas', 'exacerbacao', v)} />
+              {getNestedBool('piora_sintomas', 'exacerbacao') && (
+                <div className="pl-6">
+                  <FL label="Quantidade e período" fieldKey="spec.exacerbacao_qtd_periodo" aiFields={aiFields} changedFields={changedFields} value={getSpec('exacerbacao_qtd_periodo')} />
+                  <Input placeholder="Ex: 2 episódios nos últimos 12 meses" value={getSpec('exacerbacao_qtd_periodo')} onChange={e => setSpec('exacerbacao_qtd_periodo', e.target.value)} />
+                </div>
+              )}
+              <CBRow label="Aumento da frequência ou intensidade da tosse" checked={getNestedBool('piora_sintomas', 'tosse')} onChange={v => setNestedBool('piora_sintomas', 'tosse', v)} />
+              <CBRow label="Redução da tolerância ao esforço" checked={getNestedBool('piora_sintomas', 'tolerancia_esforco')} onChange={v => setNestedBool('piora_sintomas', 'tolerancia_esforco', v)} />
+              <CBRow label="Piora da qualidade de vida relacionada à doença pulmonar" checked={getNestedBool('piora_sintomas', 'qualidade_vida')} onChange={v => setNestedBool('piora_sintomas', 'qualidade_vida', v)} />
+              <CBRow label="Outros sintomas relevantes" checked={getNestedBool('piora_sintomas', 'outros')} onChange={v => setNestedBool('piora_sintomas', 'outros', v)} />
+              {getNestedBool('piora_sintomas', 'outros') && (
+                <div className="pl-6">
+                  <TextareaCounted
+                    className="min-h-16"
+                    maxLength={SPEC_TEXT_LIMITS['dpi-fp'].outros_sintomas_descricao}
+                    placeholder="Descreva os outros sintomas relevantes"
+                    value={getSpec('outros_sintomas_descricao')}
+                    onChange={v => setSpec('outros_sintomas_descricao', v)}
+                  />
+                </div>
+              )}
             </div>
           </div>
 
           <div>
-            <p className="text-sm font-medium text-gray-700 mb-2">Critérios de progressão na TCAR</p>
+            <p className="text-sm font-medium text-gray-700 mb-2">Piora funcional em 12 meses</p>
             <div className="space-y-2 pl-2">
-              <CBRow label="Bronquiectasias de tração" checked={getNestedBool('progressao_tcar', 'bronquiectasia_tracao')} onChange={v => setNestedBool('progressao_tcar', 'bronquiectasia_tracao', v)} />
-              <CBRow label="Vidro fosco com bronquiectasias" checked={getNestedBool('progressao_tcar', 'vidro_fosco_bronquiectasia')} onChange={v => setNestedBool('progressao_tcar', 'vidro_fosco_bronquiectasia', v)} />
-              <CBRow label="Reticulação fina" checked={getNestedBool('progressao_tcar', 'reticulacao_fina')} onChange={v => setNestedBool('progressao_tcar', 'reticulacao_fina', v)} />
-              <CBRow label="Reticulação grosseira" checked={getNestedBool('progressao_tcar', 'reticulacao_grosseira')} onChange={v => setNestedBool('progressao_tcar', 'reticulacao_grosseira', v)} />
-              <CBRow label="Faveolamento" checked={getNestedBool('progressao_tcar', 'faveolamento')} onChange={v => setNestedBool('progressao_tcar', 'faveolamento', v)} />
-              <CBRow label="Perda de volume lobar" checked={getNestedBool('progressao_tcar', 'perda_volume_lobar')} onChange={v => setNestedBool('progressao_tcar', 'perda_volume_lobar', v)} />
+              <CBRow label="Declínio absoluto ≥ 5% CVF" checked={getNestedBool('piora_funcional', 'declinio_cvf_5')} onChange={v => setNestedBool('piora_funcional', 'declinio_cvf_5', v)} />
+              <CBRow label="Declínio absoluto ≥ 10% DLCO" checked={getNestedBool('piora_funcional', 'declinio_dlco_10')} onChange={v => setNestedBool('piora_funcional', 'declinio_dlco_10', v)} />
+            </div>
+          </div>
+
+          <div>
+            <p className="text-sm font-medium text-gray-700 mb-2">Progressão na TCAR</p>
+            <div className="space-y-2 pl-2">
+              <CBRow label="Aumento da extensão da fibrose pulmonar" checked={getNestedBool('progressao_tcar', 'aumento_extensao_fibrose')} onChange={v => setNestedBool('progressao_tcar', 'aumento_extensao_fibrose', v)} />
+              <CBRow label="Nova ou agravamento de bronquiectasia/bronquiolectasia de tração" checked={getNestedBool('progressao_tcar', 'bronquiectasia_tracao')} onChange={v => setNestedBool('progressao_tcar', 'bronquiectasia_tracao', v)} />
+              <CBRow label="Novas opacidades em vidro fosco associadas à fibrose" checked={getNestedBool('progressao_tcar', 'vidro_fosco')} onChange={v => setNestedBool('progressao_tcar', 'vidro_fosco', v)} />
+              <CBRow label="Progressão de reticulação" checked={getNestedBool('progressao_tcar', 'progressao_reticulacao')} onChange={v => setNestedBool('progressao_tcar', 'progressao_reticulacao', v)} />
+              <CBRow label="Progressão de faveolamento" checked={getNestedBool('progressao_tcar', 'progressao_faveolamento')} onChange={v => setNestedBool('progressao_tcar', 'progressao_faveolamento', v)} />
+              <CBRow label="Maior perda de volume pulmonar" checked={getNestedBool('progressao_tcar', 'maior_perda_volume')} onChange={v => setNestedBool('progressao_tcar', 'maior_perda_volume', v)} />
             </div>
           </div>
         </>
       )}
 
-      {/* Tratamentos */}
+      {/* 5. Em caso de troca de medicamento, justificar a solicitação */}
       <div>
-        <FL label="Tratamentos prévios e atuais" fieldKey="spec.tratamentos" aiFields={aiFields} changedFields={changedFields} value={getSpec('tratamentos')} />
-        <TextareaCounted
-          className="min-h-16"
-          maxLength={SPEC_TEXT_LIMITS['dpi-fp'].tratamentos}
-          placeholder="Liste os tratamentos já realizados e os em uso atual"
-          value={getSpec('tratamentos')}
-          onChange={v => setSpec('tratamentos', v)}
-        />
-      </div>
-
-      {/* Em caso de troca de medicamento, justificar a solicitação */}
-      <div>
-        <FL label="Em caso de troca de medicamento, justificar a solicitação" fieldKey="spec.justificativa_troca" aiFields={aiFields} changedFields={changedFields} value={getSpec('justificativa_troca')} />
+        <FL label="5. Em caso de troca de medicamento, justificar a solicitação" fieldKey="spec.justificativa_troca" aiFields={aiFields} changedFields={changedFields} value={getSpec('justificativa_troca')} />
         <TextareaCounted
           className="min-h-16"
           maxLength={SPEC_TEXT_LIMITS['dpi-fp'].justificativa_troca}
@@ -1134,7 +1189,7 @@ export function LmeFormEditor({
   const sh = 'text-sm font-semibold text-gray-800 border-b border-gray-100 pb-2'
 
   const sectionProps: SectionProps = {
-    aiFields, changedFields, getSpec, getBoolSpec, setSpec, setSpecMany, getSpecRaw, getNestedBool, setNestedBool, getNestedText, setNestedText,
+    aiFields, changedFields, getSpec, getBoolSpec, setSpec, setSpecMany, getSpecRaw, getNestedBool, setNestedBool, getNestedText, setNestedText, specData: specificData,
     sc, sh, requestType,
   }
 

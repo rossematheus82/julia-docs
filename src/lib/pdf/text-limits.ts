@@ -14,10 +14,12 @@ export const SPEC_TEXT_LIMITS: Record<string, Record<string, number>> = {
     tratamentos_atuais: 470,
     outras_observacoes: 465,
   },
+  // Formulário atualizado em 14/09/2026 — caixas remedidas no template novo.
+  // (o campo "tratamentos prévios e atuais" saiu do formulário)
   'dpi-fp': {
-    caracteristicas_clinicas: 920,
-    tratamentos: 530, // campo grande Text7 (474x72, ~6 linhas)
-    justificativa_troca: 825,
+    caracteristicas_clinicas: 940,  // Text58, 485x122 (~11 linhas)
+    outros_sintomas_descricao: 350, // Text59, 437x53  (~4 linhas)
+    justificativa_troca: 530,       // Text60, 481x71  (~6 linhas)
   },
   hap: {
     caracteristicas_clinicas: 735,

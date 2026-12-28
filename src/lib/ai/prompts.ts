@@ -97,14 +97,22 @@ export function getDpocFieldDescriptions(): string {
 export function getDpiFpFieldDescriptions(): string {
   return `
 - idade: Idade do paciente
-- classificacao: "fpi" (Fibrose Pulmonar Idiopática J84.1) ou "nao_fpi" (demais CIDs)
+- classificacao: "fpi" (Fibrose Pulmonar Idiopática J84.1) ou "nao_fpi" (J84.8, J84.9, J67, J99.0, J99.1, J99.8)
 - caracteristicas_clinicas: evolução e características clínicas da doença
-- mrc: grau de dispneia pela escala MRC (0, 1, 2, 3 ou 4)
-- exacerbacoes_ultimo_ano: true/false se houve exacerbações no último ano
-- exacerbacoes_qtd: quantidade de exacerbações
-- piora_funcional: declínio CVF >5% e/ou DLCO >10% (booleanos)
-- progressao_tcar: alterações progressivas na TCAR (booleanos)
-- tratamentos: medicamentos prévios e atuais
+- exclusao_causas: SÓ para FPI — causas excluídas no diagnóstico, objeto com os booleanos
+  tecido_conjuntivo, pneumonite_hipersensibilidade, pneumoconioses, induzida_drogas,
+  sarcoidose, outras
+- exclusao_outras_descricao: descrição das outras causas identificáveis de DPI
+- piora_sintomas: SÓ para não-FPI — objeto com os booleanos dispneia, exacerbacao, tosse,
+  tolerancia_esforco, qualidade_vida, outros
+- mmrc_classe: classe funcional mMRC quando houver piora da dispneia (ex: "2")
+- exacerbacao_qtd_periodo: quantidade e período das exacerbações respiratórias
+  (ex: "2 episódios nos últimos 12 meses")
+- outros_sintomas_descricao: descrição dos outros sintomas relevantes
+- piora_funcional: objeto com os booleanos declinio_cvf_5 (declínio absoluto >= 5% CVF)
+  e declinio_dlco_10 (declínio absoluto >= 10% DLCO) em 12 meses
+- progressao_tcar: objeto com os booleanos aumento_extensao_fibrose, bronquiectasia_tracao,
+  vidro_fosco, progressao_reticulacao, progressao_faveolamento, maior_perda_volume
 - justificativa_troca: motivo para troca de medicamento (se reavaliação)
 `.trim()
 }

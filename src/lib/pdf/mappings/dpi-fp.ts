@@ -1,62 +1,104 @@
-import type { DpiFpFormData } from '@/lib/schemas/dpi-fp'
+import { normalizarDpiFpLegado, type DpiFpFormData } from '@/lib/schemas/dpi-fp'
 
-// Maps DpiFpFormData → PDF AcroForm field names
-// PDF has 21 fields: Text1-Text11, Button13-Button26 (com gaps)
+// ── Mapa de campos — formulário DPI-FP do SES-MG atualizado em 14/09/2026 ──
+// (confirmado inspecionando o AcroForm do template editável)
+//
+// PÁGINA 1
+//   Text1   = nome civil                      (x=214, y=711)
+//   Text4   = idade                           (x=495, y=711)
+//   Text57  = nome social                     (x=216, y=694)
+//   Text58  = 2.1 características clínicas     (x=69,  y=525, 485x122 — wrappedText)
+//   2.2 Exclusão de outras causas (só FPI/J84.1), checkboxes x=67:
+//   Button14 = doenças do tecido conjuntivo            (y=475)
+//   Button15 = pneumonite por hipersensibilidade       (y=460)
+//   Button16 = pneumoconioses / exposições             (y=444)
+//   Button17 = induzida por drogas                     (y=428)
+//   Button18 = sarcoidose                              (y=412)
+//   Button19 = outras causas identificáveis            (y=397)
+//   Text41   = descrição das outras causas             (x=251, y=404)
+//   2.3 Piora dos sintomas (só não-FPI), checkboxes x=83:
+//   Button20 = piora da dispneia                       (y=310) → Text42 = classe mMRC (x=352)
+//   Button21 = exacerbação respiratória                (y=292) → Text43 = qtd e período (x=107, y=281)
+//   Button22 = aumento da frequência/intensidade da tosse (y=263)
+//   Button23 = redução da tolerância ao esforço        (y=247)
+//   Button24 = piora da qualidade de vida              (y=232)
+//   Button25 = outros sintomas relevantes              (y=216) → Text59 = descrição (x=100, y=160, wrappedText)
+//   2.3 Piora funcional em 12 meses, checkboxes x=83:
+//   Button26 = declínio absoluto >= 5% CVF             (y=129)
+//   Button27 = declínio absoluto >= 10% DLCO           (y=115)
+//
+// PÁGINA 2
+//   Progressão na TCAR, checkboxes x=86:
+//   Button32 = aumento da extensão da fibrose pulmonar (y=751)
+//   Button36 = nova/agravamento de bronquiectasia de tração (y=735)
+//   Button37 = novas opacidades em vidro fosco         (y=718)
+//   Button38 = progressão de reticulação               (y=703)
+//   Button39 = progressão de faveolamento              (y=689)
+//   Button40 = maior perda de volume pulmonar          (y=672)
+//   Text60  = 5. justificativa da troca de medicamento (x=69, y=570, 481x71 — wrappedText)
+//   Text51/Text54/Text55 = data de preenchimento dia/mês/ano (y=523)
+//   Text56  = assinatura e carimbo — fica em branco (assinado à mão)
+//
+// Diferente do formulário antigo, esta versão NÃO tem nenhum RadioGroup: todos os
+// campos de marcação são checkbox independente. Por isso não há radios/radiosMulti.
 export function buildDpiFpMappings(data: DpiFpFormData, fillDate: string) {
   const [dia, mes, ano] = fillDate.split('/')
-  const pt = data.progressao_tcar ?? {}
-  const pf = data.piora_funcional ?? {}
+  // LMEs emitidas antes de 14/09/2026 têm os campos no formato antigo.
+  const d = normalizarDpiFpLegado(data as unknown as Record<string, unknown>) as unknown as DpiFpFormData
 
-  // Fallback: se a classificação não foi preenchida no formulário, deriva do CID-10.
-  // J84.1 = FPI; demais CIDs do grupo DPI-FP (J84.8, J84.9, J67, J99.0/1/8) = não-FPI.
-  // O CID é injetado em `data.cid10` pelo enrichment em /api/pdf/generate.
-  const cidRaw = (data as DpiFpFormData & { cid10?: string }).cid10
-  const cid = typeof cidRaw === 'string' ? cidRaw.trim().toUpperCase() : ''
-  const classificacao = data.classificacao
-    ?? (cid === 'J84.1' ? 'fpi' : cid ? 'nao_fpi' : undefined)
+  const ex = d.exclusao_causas ?? ({} as NonNullable<DpiFpFormData['exclusao_causas']>)
+  const ps = d.piora_sintomas ?? ({} as NonNullable<DpiFpFormData['piora_sintomas']>)
+  const pf = d.piora_funcional ?? ({} as NonNullable<DpiFpFormData['piora_funcional']>)
+  const pt = d.progressao_tcar ?? ({} as NonNullable<DpiFpFormData['progressao_tcar']>)
 
   return {
     text: {
-      Text1: data.nome_civil ?? '',
-      Text2: data.nome_social ?? '', // 2ª linha (verificar)
-      Text3: data.idade ?? '',       // topo-direita = IDADE (era nome_social, errado)
-      // Text4/Text7/Text8 são desenhados manualmente (wrappedText) p/ quebra de linha
-      Text5: data.exacerbacoes_qtd ?? '',
-      // Data de preenchimento (por posição x: Text10=dia, Text11=mês, Text9=ano)
-      Text10: dia ?? '',
-      Text11: mes ?? '',
-      Text9:  ano ?? '',
+      // 1. Identificação
+      Text1: d.nome_civil ?? '',
+      Text4: d.idade ?? '',
+      Text57: d.nome_social ?? '',
+      // 2.2 Outras causas identificáveis de DPI
+      Text41: d.exclusao_outras_descricao ?? '',
+      // 2.3 Classe funcional mMRC e exacerbações
+      Text42: d.mmrc_classe ?? '',
+      Text43: d.exacerbacao_qtd_periodo ?? '',
+      // 6. Data de preenchimento
+      Text51: dia ?? '',
+      Text54: mes ?? '',
+      Text55: ano ?? '',
+    },
+    // Caixas longas: o flatten do pdf-lib não quebra linha, então são desenhadas à mão.
+    wrappedText: {
+      Text58: d.caracteristicas_clinicas ?? '',
+      Text59: d.outros_sintomas_descricao ?? '',
+      Text60: d.justificativa_troca ?? '',
     },
     checkboxes: {
-      Button14: Boolean(pt.bronquiectasia_tracao),
-      Button15: Boolean(pt.vidro_fosco_bronquiectasia),
-      Button16: Boolean(pt.reticulacao_fina),
-      Button17: Boolean(pt.reticulacao_grosseira),
-      Button18: Boolean(pt.faveolamento),
-      Button19: Boolean(pt.perda_volume_lobar),
+      // 2.2 Exclusão de outras causas (FPI)
+      Button14: Boolean(ex.tecido_conjuntivo),
+      Button15: Boolean(ex.pneumonite_hipersensibilidade),
+      Button16: Boolean(ex.pneumoconioses),
+      Button17: Boolean(ex.induzida_drogas),
+      Button18: Boolean(ex.sarcoidose),
+      Button19: Boolean(ex.outras),
+      // 2.3 Piora dos sintomas (não-FPI)
+      Button20: Boolean(ps.dispneia),
+      Button21: Boolean(ps.exacerbacao),
+      Button22: Boolean(ps.tosse),
+      Button23: Boolean(ps.tolerancia_esforco),
+      Button24: Boolean(ps.qualidade_vida),
+      Button25: Boolean(ps.outros),
+      // 2.3 Piora funcional em 12 meses
+      Button26: Boolean(pf.declinio_cvf_5),
+      Button27: Boolean(pf.declinio_dlco_10),
+      // Progressão na TCAR (p2)
+      Button32: Boolean(pt.aumento_extensao_fibrose),
+      Button36: Boolean(pt.bronquiectasia_tracao),
+      Button37: Boolean(pt.vidro_fosco),
+      Button38: Boolean(pt.progressao_reticulacao),
+      Button39: Boolean(pt.progressao_faveolamento),
+      Button40: Boolean(pt.maior_perda_volume),
     },
-    radios: {
-      // ATENÇÃO: nomes enganosos (confirmado via diagnóstico visual) —
-      //   Button26 = Classificação: #1=FPI(<2>, topo y=648), #0=não-FPI(<1>, y=615)
-      Button26: classificacao === 'fpi' ? '<2>' : classificacao === 'nao_fpi' ? '<1>' : '',
-      Button24: data.mrc ? `<${parseInt(data.mrc) + 1}>` : '',
-      Button25: data.exacerbacoes_ultimo_ano ? '<1>' : '<2>',
-    },
-    // Button13 = Piora funcional (CVF=#0, DLCO=#1). É um radio no PDF, mas os dois critérios
-    // são independentes — podem ser marcados ao mesmo tempo. Por isso usamos radiosMulti.
-    radiosMulti: {
-      Button13: [
-        ...(pf.declinio_cvf_5 ? [0] : []),
-        ...(pf.declinio_dlco_10 ? [1] : []),
-      ],
-    },
-    // Campos de texto longo desenhados manualmente com quebra de linha (flatten não quebra)
-    wrappedText: {
-      Text4: data.caracteristicas_clinicas ?? '', // características clínicas (pág 1, 474x122)
-      // Tratamentos: usa o espaço GRANDE (Text7, 474x72 ~6 linhas) em vez do campo
-      // pequeno "especificar" (Text6, que fica em branco)
-      Text7: data.tratamentos ?? '',
-      Text8: data.justificativa_troca ?? '',      // justificativa troca (pág 2, 474x111)
-    },
+    radios: {},
   }
 }

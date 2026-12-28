@@ -19,6 +19,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    data: '2026-12-27',
+    itens: [
+      { tipo: 'novo', texto: 'DPI-FP: o sistema passou a usar o formulário específico atualizado pelo SES-MG em 14/09/2026. Entraram a exclusão de outras causas (para FPI) e a lista de piora dos sintomas (para não-FPI); a progressão na TCAR mudou de itens; e o campo de tratamentos prévios saiu do formulário.' },
+      { tipo: 'melhoria', texto: 'Ao editar o formulário específico de uma LME de DPI-FP emitida antes dessa atualização, o sistema avisa o que mudou, já traz preenchido o que tem equivalente e lista os tópicos novos que precisam ser respondidos.' },
+    ],
+  },
+  {
     data: '2026-12-15',
     itens: [
       { tipo: 'novo', texto: 'Nova tela "Médicos responsáveis" (nas configurações, só para administradores do ambulatório) para cadastrar os preceptores que aprovam e assinam medicações de liberação restrita. Eles não precisam ter conta no sistema.' },

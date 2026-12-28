@@ -90,6 +90,7 @@ Schema único `PatientSchema` (`src/lib/schemas/patient.ts`, zod 4) usado em `/p
 | `asma` | Asma Brônquica | J45.0, J45.1, J45.8 |
 | `dpoc` | DPOC | J44.0, J44.1, J44.8 |
 | `dpi-fp` | DPI Fibrosante Progressiva | J84.1, J84.8, J84.9 |
+
 | `hap` | Hipertensão Arterial Pulmonar | I27.0, I27.2, I27.8 |
 
 ## Fluxo principal
@@ -166,6 +167,17 @@ Tabela principal: **`lmes`**
 - `next_renewal_date`: data de próxima renovação (auto = hoje + 180 dias quando o criador gera o processo completo)
 
 Outras tabelas relevantes: `workspaces`, `workspace_members`, `patients`, `doctors`, `health_facilities` — todas escopadas por `workspace_id` via RLS.
+
+## DPI-FP — formulário atualizado em 14/09/2026
+
+O SES-MG revisou o formulário específico. O template em uso é `templates-ses/dpi-fp/DPI-FP-form-especifico-2026-09-14.pdf` (o anterior segue no diretório só como histórico — o CEAF não aceita mais aquele modelo, então **LMEs antigas também são regeradas no template novo**).
+
+- **Saiu:** radio de classificação FPI/não-FPI, radio MRC 0-4, radio SIM/NÃO de exacerbações e a seção **"tratamentos prévios e atuais"** (esta não tem equivalente no novo).
+- **Entrou:** seção 2.2 (exclusão de outras causas, só FPI) e, na 2.3, a lista "piora dos sintomas"; dispneia e exacerbação viraram checkbox + texto livre (classe mMRC / quantidade e período).
+- **Mudou:** progressão na TCAR ganhou "aumento da extensão da fibrose" e as duas reticulações viraram um item só.
+- O formulário novo **não tem nenhum RadioGroup** — tudo é checkbox independente, então o mapping não usa `radios`/`radiosMulti`.
+- `classificacao` continua no `specific_form_data`, mas **não vai pro PDF**: só decide qual bloco (2.2 ou 2.3) o editor mostra. Segue derivada do CID.
+- **Dados antigos:** `normalizarDpiFpLegado()` (em `src/lib/schemas/dpi-fp.ts`) converte o que tem equivalente na hora de gerar o PDF, e `diagnosticarDpiFpLegado()` alimenta o aviso âmbar no editor dizendo o que foi aproveitado, o que falta responder e exibindo o texto do campo de tratamentos que foi removido.
 
 ## HAP — estrutura de dados
 
